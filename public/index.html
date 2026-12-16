@@ -93,6 +93,10 @@
       <div class="pane">
         <h2 class="pane-title">Jobs</h2>
         <p class="pane-lead">A job is work Alfred runs on a schedule without being asked, then reports back here. Jobs need the “Run scheduled jobs” permission to fire on their own.</p>
+        <h3 class="pane-sub">Background queue</h3>
+        <ul class="jobs" id="tasksList"><li class="empty">Nothing queued. Say “do this in the background: …” and Alfred picks it up on his own schedule.</li></ul>
+
+        <h3 class="pane-sub">Scheduled jobs</h3>
         <form class="rowform" id="jobForm">
           <input id="jobTitle" placeholder="Name, e.g. Morning brief" required>
           <input id="jobPrompt" placeholder="What to do, e.g. Draft three post ideas for the studio" required>

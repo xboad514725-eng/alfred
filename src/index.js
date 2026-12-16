@@ -1,7 +1,7 @@
 /* Alfred — Cloudflare Worker: static app, agent API, published pages, bridge, cron. */
 
 import { getSettings, saveSettings, putJSON, getJSON, listValues, del, shortId, nowISO, setProviderKey, clearProviderKey, keyStatus } from './store.js';
-import { handleChat, getThread, appendThread, connectorsView, listJobs, addJob, runJob, runDueJobs } from './agent.js';
+import { handleChat, getThread, appendThread, connectorsView, listJobs, addJob, runJob, runDueJobs, listTasks } from './agent.js';
 import { listArtifacts, queueStatus, buildSite } from './tools.js';
 
 const TTS_MODELS = ['@cf/deepgram/aura-1', '@cf/deepgram/aura-2-en', '@cf/meta/mms-tts-eng', '@cf/myshell-ai/melotts-v2', '@cf/myshell-ai/melotts'];
@@ -69,6 +69,7 @@ export default {
           connectors: await connectorsView(env),
           artifacts: await listArtifacts(env, 24),
           jobs: await listJobs(env),
+          tasks: await listTasks(env),
           notes,
           thread: await getThread(env, sessionId),
           bridge: await queueStatus(env),

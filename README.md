@@ -25,6 +25,7 @@ Alfred is not a chat window with a personality bolted on. He is a small agent lo
 | **Make a short film** | Writes a three-shot plan, generates each still with the image model, and publishes a page that cuts them together with a slow push-in and captions (`/v/<slug>`). A "Download .webm" button records that film in your browser into a real video file. | Real. It is stills animated, not generative text-to-video. |
 | **Nano Banana images** | Google's Gemini image models, through his own API key pasted into Connectors. | Real once a key is saved. Refuses plainly without one. |
 | **ChatGPT** | OpenAI's chat models, through his own API key. | Real once a key is saved. |
+| **Background queue** | Say "do this in the background: …" and the task is queued in KV. The cron sweep, or opening the app, drains up to two queued tasks and writes the result back where he can read it. Survives the tab being closed. | Real. |
 | **Multi-step missions** | Ask for two or three things at once and he plans the steps, runs them in order, and reports each one. | Real, capped at 4 steps. |
 
 ## What he cannot do

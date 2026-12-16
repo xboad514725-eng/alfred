@@ -35,7 +35,7 @@ export async function connectorsView(env) {
 
 /* ---------------- intent ---------------- */
 
-const INTENTS = ['build_site', 'make_image', 'make_video', 'gemini_image', 'openai', 'draft_text', 'remember', 'recall', 'time', 'jobs', 'connectors', 'permissions', 'bridge', 'capabilities', 'mission', 'chat'];
+const INTENTS = ['background', 'build_site', 'make_image', 'make_video', 'gemini_image', 'openai', 'draft_text', 'remember', 'recall', 'time', 'jobs', 'connectors', 'permissions', 'bridge', 'capabilities', 'mission', 'chat'];
 
 function ruleIntent(text) {
   const t = ' ' + text.toLowerCase() + ' ';
@@ -53,6 +53,7 @@ function ruleIntent(text) {
   if (has(/\b(connector|connect (it|this|that)|integration)\b/)) return { name: 'connectors' };
   if (has(/\b(job|jobs|schedule|every (hour|day|morning)|remind me)\b/)) return { name: 'jobs' };
   if (has(/\b(what time|the time|what day|today's date|date is it)\b/)) return { name: 'time' };
+  if (has(/\b(in the background|while i|queue it|do it later|when you can)\b/)) return { name: 'background' };
   if (has(/\b(video|clip|reel|film|animate|animation)\b/)) return { name: 'make_video' };
   if (toolSignals >= 2 && has(/\b(and|then|plus|after that)\b/)) return { name: 'mission' };
   if (has(/\b(nano banana|gemini)\b/)) return { name: 'gemini_image' };
@@ -69,6 +70,7 @@ async function classify(env, message) {
   const lower = ' ' + message.toLowerCase() + ' ';
   if (/\bnano banana\b|\bgemini\b/.test(lower)) return { intent: { name: 'gemini_image', args: {} }, brain: 'rules' };
   if (/\bchatgpt\b|\bopenai\b|\bgpt-?[0-9]/.test(lower)) return { intent: { name: 'openai', args: {} }, brain: 'rules' };
+  if (/\bin the background\b|\bqueue it\b|\bwhile i('m| am)\b/.test(lower)) return { intent: { name: 'background', args: {} }, brain: 'rules' };
   const rule = ruleIntent(message);
   if (!env.AI) return { intent: rule, brain: 'rules' };
   const raw = await aiText(env, [
@@ -115,6 +117,9 @@ export async function handleChat(env, ctx, message) {
       break;
     case 'openai':
       result = await openaiText(env, ctx, { goal: text });
+      break;
+    case 'background':
+      result = await queueTask(env, ctx, text.replace(/^(please\s+)?(do (this|it)|run|queue)\s+(this\s+)?(in the background|later|when you can)[:,]?\s*/i, ''));
       break;
     case 'make_video':
       result = await makeVideo(env, ctx, { brief: text });
@@ -254,6 +259,47 @@ export async function runMission(env, ctx, goal) {
   };
 }
 
+/* ---------------- background queue ---------------- */
+
+export async function queueTask(env, ctx, prompt) {
+  const id = shortId(8);
+  const task = { id, prompt: String(prompt).slice(0, 600), status: 'queued', createdAt: nowISO(), startedAt: '', doneAt: '', result: '' };
+  await putJSON(env, 'task:' + id, task);
+  return {
+    ok: true,
+    tool: 'queue.add',
+    detail: 'queued',
+    message: `Queued. I will pick it up within ten minutes on my own schedule, even if you close this tab, and the result will be waiting in Jobs when you come back.\n\nTask: “${task.prompt}”`,
+  };
+}
+
+export async function listTasks(env) {
+  const rows = await listValues(env, 'task:', 100);
+  rows.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  return rows.slice(0, 12);
+}
+
+export async function drainTasks(env, origin, limit = 2) {
+  const s = await getSettings(env);
+  if (!s.permissions['jobs.run']) return { ran: 0, skipped: 'jobs.run off' };
+  const rows = await listValues(env, 'task:', 100);
+  const queued = rows.filter((t) => t.status === 'queued').sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt))).slice(0, limit);
+  for (const task of queued) {
+    await putJSON(env, 'task:' + task.id, Object.assign({}, task, { status: 'running', startedAt: nowISO() }));
+    let out;
+    try {
+      out = await handleChat(env, { origin }, task.prompt);
+    } catch (e) {
+      out = { reply: 'That failed: ' + (e && e.message), artifacts: [] };
+    }
+    await putJSON(env, 'task:' + task.id, Object.assign({}, task, {
+      status: 'done', doneAt: nowISO(), result: String(out.reply || '').slice(0, 900),
+      artifacts: (out.artifacts || []).slice(0, 3),
+    }));
+  }
+  return { ran: queued.length };
+}
+
 /* ---------------- jobs ---------------- */
 
 const CADENCE_MS = { hourly: 3600e3, '6h': 21600e3, daily: 86400e3 };
@@ -290,13 +336,14 @@ export async function runJob(env, ctx, job) {
 export async function runDueJobs(env, origin) {
   const s = await getSettings(env);
   if (!s.permissions['jobs.run']) return { ran: 0, skipped: 'jobs.run off' };
+  const tasks = await drainTasks(env, origin, 2);
   const jobs = await listJobs(env);
   const due = jobs.filter((j) => j.nextRun && new Date(j.nextRun).getTime() <= Date.now());
   for (const job of due) {
     await runJob(env, { origin }, job);
   }
-  await putJSON(env, 'jobs:lastSweep', { at: nowISO(), ran: due.length });
-  return { ran: due.length };
+  await putJSON(env, 'jobs:lastSweep', { at: nowISO(), ran: due.length, tasks: tasks.ran });
+  return { ran: due.length, tasks: tasks.ran };
 }
 
 /* ---------------- session thread ---------------- */

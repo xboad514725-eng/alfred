@@ -398,6 +398,24 @@ function renderJobs() {
   });
 }
 
+function renderTasks() {
+  const list = $('#tasksList');
+  if (!list) return;
+  list.innerHTML = '';
+  if (!state.tasks || !state.tasks.length) {
+    list.innerHTML = '<li class="empty">Nothing queued. Say “do this in the background: …” and Alfred picks it up on his own schedule.</li>';
+    return;
+  }
+  state.tasks.forEach((t) => {
+    const li = document.createElement('li');
+    li.className = 'job';
+    li.innerHTML = '<div class="job-head"><strong>' + esc(t.prompt.slice(0, 70)) + '</strong><span class="mono">' + esc(t.status) + '</span></div>' +
+      '<div class="job-meta mono">queued ' + esc(fmt(t.createdAt)) + (t.doneAt ? ' · done ' + esc(fmt(t.doneAt)) : '') + '</div>' +
+      (t.result ? '<p class="job-result">' + esc(t.result.slice(0, 400)) + '</p>' : '');
+    list.appendChild(li);
+  });
+}
+
 function fmt(iso) {
   if (!iso) return '—';
   try {
@@ -414,6 +432,7 @@ $('#jobForm').addEventListener('submit', async (ev) => {
   const out = await api('/api/jobs', { action: 'add', title, prompt, cadence });
   state.jobs = out.jobs;
   renderJobs();
+  renderTasks();
   ev.target.reset();
 });
 
@@ -425,6 +444,7 @@ $('#jobsList').addEventListener('click', async (ev) => {
     const out = await api('/api/jobs', { action: 'run', id: run.dataset.jobRun });
     state.jobs = out.jobs;
     renderJobs();
+  renderTasks();
     if (out.reply) addMessage('alfred', out.reply, out.trace || []);
     if (out.artifacts && out.artifacts.length) { state.artifacts = out.artifacts.concat(state.artifacts).slice(0, 40); renderArtifacts(); }
   }
@@ -432,6 +452,7 @@ $('#jobsList').addEventListener('click', async (ev) => {
     const out = await api('/api/jobs', { action: 'remove', id: del.dataset.jobDel });
     state.jobs = out.jobs;
     renderJobs();
+  renderTasks();
   }
 });
 
@@ -635,12 +656,14 @@ function applyState(s) {
   state.artifacts = s.artifacts || [];
   state.jobs = s.jobs || [];
   state.notes = s.notes || [];
+  state.tasks = s.tasks || [];
   state.keys = s.keys || {};
   renderRail();
   renderArtifacts();
   renderPermissions();
   renderRailFromPermissions();
   renderJobs();
+  renderTasks();
   renderConnectors();
   renderKeys();
   renderNotes();
