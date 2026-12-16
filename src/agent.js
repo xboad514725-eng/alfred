@@ -29,7 +29,7 @@ export async function connectorsView(env) {
     detail: c.key && s.permissions[c.key] === false ? 'Switched off in Permissions' : c.note,
     note: c.note,
   }));
-  custom.forEach((c) => out.push({ id: c.id, name: c.name, status: 'connected', detail: c.baseUrl }));
+  custom.forEach((c) => out.push({ id: c.id, name: c.name, status: 'connected', detail: c.baseUrl, custom: true }));
   return out;
 }
 

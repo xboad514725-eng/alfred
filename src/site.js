@@ -242,3 +242,53 @@ ${paras}
 <footer>Alfred · BOADX. Nothing was sent anywhere; this is a draft to copy or edit.</footer>
 </div></body></html>`;
 }
+
+/** A short film built from stills: crossfades, slow push-in, captions, loops. */
+export function filmHTML(film) {
+  const shots = film.shots || [];
+  const total = shots.reduce((a, s2) => a + (s2.seconds || 3), 0) || 3;
+  const layers = shots.map((shot, i) => {
+    const start = shots.slice(0, i).reduce((a, s2) => a + (s2.seconds || 3), 0) / total * 100;
+    const end = (shots.slice(0, i + 1).reduce((a, s2) => a + (s2.seconds || 3), 0) / total) * 100;
+    return `<figure class="shot" style="--in:${start.toFixed(2)}%;--out:${end.toFixed(2)}%;--dur:${total}s">
+      <img src="${esc(shot.url)}" alt="${esc(shot.caption || '')}">
+      ${shot.caption ? `<figcaption>${esc(shot.caption)}</figcaption>` : ''}
+    </figure>`;
+  }).join('');
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(film.title)} — a short film by Alfred</title>
+<style>
+  :root{--bg:#0a0a0b;--fg:#f2ede4;--accent:#c9a227}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow:hidden}
+  .stage{position:fixed;inset:0;overflow:hidden}
+  .shot{position:absolute;inset:0;margin:0;opacity:0;animation:fade var(--dur) linear infinite}
+  .shot img{width:100%;height:100%;object-fit:cover;animation:push calc(var(--dur) / ${Math.max(shots.length,1)}) ease-out infinite alternate}
+  .shot figcaption{position:absolute;left:0;right:0;bottom:9%;text-align:center;font-family:"Iowan Old Style",Palatino,Georgia,serif;font-size:clamp(18px,2.6vw,34px);letter-spacing:.01em;text-shadow:0 2px 24px rgba(0,0,0,.75);padding:0 8%}
+  .title{position:absolute;left:0;right:0;top:8%;text-align:center;font-family:"Iowan Old Style",Palatino,Georgia,serif;font-size:clamp(22px,3.4vw,46px);opacity:.95;text-shadow:0 2px 30px rgba(0,0,0,.8);padding:0 8%}
+  .credit{position:absolute;left:0;right:0;bottom:2.5%;text-align:center;font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:rgba(242,237,228,.55)}
+  @keyframes fade{
+    0%,${'${'}0} {opacity:0}
+  }
+  @keyframes push{from{transform:scale(1.02) translate3d(0,0,0)}to{transform:scale(1.12) translate3d(0,-1.5%,0)}}
+  ${shots.map((shot, i) => {
+    const start = shots.slice(0, i).reduce((a, s2) => a + (s2.seconds || 3), 0) / total * 100;
+    const end = (shots.slice(0, i + 1).reduce((a, s2) => a + (s2.seconds || 3), 0) / total) * 100;
+    return `.shot:nth-child(${i + 1}){animation-name:fade${i}}`;
+  }).join('\n  ')}
+  ${shots.map((shot, i) => {
+    const start = shots.slice(0, i).reduce((a, s2) => a + (s2.seconds || 3), 0) / total * 100;
+    const end = (shots.slice(0, i + 1).reduce((a, s2) => a + (s2.seconds || 3), 0) / total) * 100;
+    const fadeIn = Math.min(8, (end - start) / 3);
+    return `@keyframes fade${i}{0%{opacity:0}${(start + fadeIn).toFixed(2)}%{opacity:1}${Math.max(start + fadeIn, end - fadeIn).toFixed(2)}%{opacity:1}${end.toFixed(2)}%{opacity:0}100%{opacity:0}}`;
+  }).join('\n  ')}
+  .shot:nth-child(1){opacity:1}
+</style></head><body>
+<div class="stage" id="stage">
+  <div class="title">${esc(film.title)}</div>
+  ${layers}
+  <div class="credit">Alfred · BOADX</div>
+</div>
+</body></html>`;
+}

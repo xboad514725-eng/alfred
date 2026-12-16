@@ -441,7 +441,7 @@ function renderConnectors() {
     li.className = 'connector ' + (c.status === 'connected' ? 'is-on' : 'is-off');
     li.innerHTML = '<div class="connector-head"><strong>' + esc(c.name) + '</strong><span class="cap-tag">' + (c.status === 'connected' ? 'on' : 'needs') + '</span></div>' +
       '<p>' + esc(c.detail) + '</p>' +
-      (c.id ? '<button class="mini danger" data-conn-del="' + esc(c.id) + '">Remove</button>' : '');
+      (c.custom && c.id ? '<button class="mini danger" data-conn-del="' + esc(c.id) + '">Remove</button>' : '');
     list.appendChild(li);
   });
 }
