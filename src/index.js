@@ -1,6 +1,6 @@
 /* Alfred — Cloudflare Worker: static app, agent API, published pages, bridge, cron. */
 
-import { getSettings, saveSettings, putJSON, getJSON, listValues, del, shortId, nowISO } from './store.js';
+import { getSettings, saveSettings, putJSON, getJSON, listValues, del, shortId, nowISO, setProviderKey, clearProviderKey, keyStatus } from './store.js';
 import { handleChat, getThread, appendThread, connectorsView, listJobs, addJob, runJob, runDueJobs } from './agent.js';
 import { listArtifacts, queueStatus, buildSite } from './tools.js';
 
@@ -74,6 +74,7 @@ export default {
           bridge: await queueStatus(env),
           lastSweep: await getJSON(env, 'jobs:lastSweep', null),
           bridgeToken: s.bridge.token,
+          keys: await keyStatus(env),
           baseUrl: s.baseUrl || origin,
         });
       }
@@ -96,6 +97,19 @@ export default {
           await saveSettings(env, s);
         }
         return json({ permissions: s.permissions, connectors: await connectorsView(env) });
+      }
+
+      if (path === '/api/keys' && request.method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const provider = String(body.provider || '');
+        if (!['gemini', 'openai'].includes(provider)) return json({ error: 'unknown provider' }, 400);
+        if (body.clear) await clearProviderKey(env, provider);
+        else {
+          const key = String(body.key || '').trim();
+          if (key.length < 12) return json({ error: 'that does not look like a key' }, 400);
+          await setProviderKey(env, provider, key);
+        }
+        return json({ keys: await keyStatus(env) });
       }
 
       if (path === '/api/connectors' && request.method === 'POST') {

@@ -122,6 +122,10 @@
           <button class="send" type="submit">Connect</button>
         </form>
 
+        <h3 class="pane-sub">Keys</h3>
+        <p class="pane-lead">Alfred never shows a key back, and only uses it for that one provider. Paste, save, done.</p>
+        <div class="keys" id="keysList"></div>
+
         <h3 class="pane-sub">Local bridge — computer control</h3>
         <p class="bridge-line" id="bridgeStatus">bridge not connected</p>
         <p class="pane-lead">Alfred runs in Cloudflare's cloud, so he cannot touch your machine from there. The bridge is a small Node script in the repo you run on your own computer; it asks Alfred for work, runs one command at a time, and returns the result. Screenshot, typing and opening apps are gated by the bridge's own allowlist, and “Run commands” is off until you start it with that flag.</p>

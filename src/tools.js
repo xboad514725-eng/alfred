@@ -1,6 +1,6 @@
 /* Alfred — the tools he actually has. Every one checks its permission first. */
 
-import { getSettings, putJSON, getJSON, listValues, shortId, nowISO, hasPerm } from './store.js';
+import { getSettings, putJSON, getJSON, listValues, shortId, nowISO, hasPerm, getProviderKey } from './store.js';
 import { siteHTML, specFromBrief, draftHTML, esc, slugify, pickPalette, guessTitle } from './site.js';
 
 export const TOOL_META = {
@@ -336,4 +336,78 @@ export async function queueStatus(env) {
     lastSeen: s.bridge.lastSeen || '',
     pending: queue.length,
   };
+}
+
+/* ---------------- bring-your-own-key providers ---------------- */
+
+const GEMINI_IMAGE_MODELS = ['gemini-2.5-flash-image', 'gemini-2.5-flash-image-preview'];
+const OPENAI_MODELS = ['gpt-4.1-mini', 'gpt-4o-mini'];
+
+export async function geminiImage(env, ctx, args) {
+  if (!(await hasPerm(env, 'image.generate'))) return blocked('image.generate');
+  const key = await getProviderKey(env, 'gemini');
+  if (!key) {
+    return {
+      ok: false, tool: 'gemini.image', detail: 'no key',
+      message: 'Nano Banana needs your Google Gemini key. Open Connectors, paste it into "Google Gemini (Nano Banana)", save, and ask me again. Nothing was sent anywhere until that key exists.',
+    };
+  }
+  const prompt = String(args.prompt || args.brief || '').slice(0, 800);
+  let lastErr = '';
+  for (const model of GEMINI_IMAGE_MODELS) {
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { lastErr = (data && data.error && data.error.message) || ('HTTP ' + res.status); continue; }
+      const parts = (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
+      const inline = parts.find((p2) => p2.inlineData || p2.inline_data);
+      const payload = inline && (inline.inlineData || inline.inline_data);
+      const b64 = payload && payload.data;
+      if (!b64) { lastErr = 'no image in the reply'; continue; }
+      const mime = payload.mimeType || 'image/png';
+      const ext = mime.includes('jpeg') ? 'jpg' : mime.includes('webp') ? 'webp' : 'png';
+      const slug = 'img-' + shortId(6);
+      await putJSON(env, 'img:' + slug, { b64, mime });
+      const url = ctx.origin + '/i/' + slug + '.' + ext;
+      const title = prompt.length > 64 ? prompt.slice(0, 61) + '…' : prompt;
+      const artifact = await saveArtifact(env, { kind: 'image', title, url, thumb: url });
+      return { ok: true, tool: 'gemini.image', detail: model, url, artifact, summary: 'Made an image with Nano Banana — ' + url, message: `Done with ${model} (Nano Banana). It is at ${url} and in the Workshop.` };
+    } catch (e) { lastErr = e.message; }
+  }
+  return { ok: false, tool: 'gemini.image', detail: 'failed', message: `Google refused the request: ${lastErr}. The key is saved; the call failed.` };
+}
+
+export async function openaiText(env, ctx, args) {
+  if (!(await hasPerm(env, 'text.draft'))) return blocked('text.draft');
+  const key = await getProviderKey(env, 'openai');
+  if (!key) {
+    return {
+      ok: false, tool: 'openai.chat', detail: 'no key',
+      message: 'ChatGPT needs your OpenAI key. Open Connectors, paste it into "OpenAI (ChatGPT)", save, and ask again.',
+    };
+  }
+  const goal = String(args.goal || args.prompt || args.message || '').slice(0, 1500);
+  let lastErr = '';
+  for (const model of OPENAI_MODELS) {
+    try {
+      const res = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key },
+        body: JSON.stringify({ model, max_tokens: 700, messages: [
+          { role: 'system', content: 'You are Alfred, writing for Mahmoud Essa (BOADX). Plain, warm, brief, no filler.' },
+          { role: 'user', content: goal },
+        ] }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { lastErr = (data && data.error && data.error.message) || ('HTTP ' + res.status); continue; }
+      const text = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+      if (!text) { lastErr = 'empty reply'; continue; }
+      return { ok: true, tool: 'openai.chat', detail: model, message: `${text.trim()}\n\n— written by ${model} through your OpenAI key.` };
+    } catch (e) { lastErr = e.message; }
+  }
+  return { ok: false, tool: 'openai.chat', detail: 'failed', message: `OpenAI refused the request: ${lastErr}.` };
 }

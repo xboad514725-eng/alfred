@@ -69,3 +69,24 @@ export function shortId(n = 6) {
   crypto.getRandomValues(bytes);
   return Array.from(bytes, (b) => b.toString(36).padStart(2, '0')).join('').slice(0, n + 2);
 }
+
+/* ---------------- bring-your-own keys ---------------- */
+
+export async function setProviderKey(env, provider, key) {
+  await putJSON(env, 'key:' + provider, { provider, key, at: nowISO() });
+}
+
+export async function getProviderKey(env, provider) {
+  const row = await getJSON(env, 'key:' + provider, null);
+  return row && row.key ? row.key : '';
+}
+
+export async function clearProviderKey(env, provider) {
+  await del(env, 'key:' + provider);
+}
+
+export async function keyStatus(env) {
+  const out = {};
+  for (const p of ['gemini', 'openai']) out[p] = !!(await getProviderKey(env, p));
+  return out;
+}

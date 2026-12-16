@@ -468,6 +468,57 @@ $('#connectorsList').addEventListener('click', async (ev) => {
   renderRail();
 });
 
+const KEY_COPY = {
+  gemini: ['Google Gemini (Nano Banana)', 'Image generation. Create a key at aistudio.google.com/apikey.'],
+  openai: ['OpenAI (ChatGPT)', 'Text and answers. Create a key at platform.openai.com/api-keys.'],
+};
+
+function renderKeys() {
+  const wrap = $('#keysList');
+  if (!wrap) return;
+  wrap.innerHTML = '';
+  Object.keys(KEY_COPY).forEach((provider) => {
+    const [title, hint] = KEY_COPY[provider];
+    const has = !!(state.keys && state.keys[provider]);
+    const row = document.createElement('div');
+    row.className = 'keyrow' + (has ? ' is-on' : '');
+    row.innerHTML = '<div class="keyrow-head"><strong>' + esc(title) + '</strong><span class="cap-tag">' + (has ? 'key saved' : 'no key') + '</span></div>' +
+      '<p>' + esc(hint) + '</p>' +
+      '<div class="keyrow-form">' +
+      '<input type="password" data-key-input="' + esc(provider) + '" placeholder="' + (has ? 'replace the saved key…' : 'paste the key…') + '" autocomplete="off" spellcheck="false">' +
+      '<button class="mini" data-key-save="' + esc(provider) + '">Save</button>' +
+      (has ? '<button class="mini danger" data-key-clear="' + esc(provider) + '">Remove</button>' : '') +
+      '</div>';
+    wrap.appendChild(row);
+  });
+}
+
+$('#keysList').addEventListener('click', async (ev) => {
+  const save = ev.target.closest('[data-key-save]');
+  const clear = ev.target.closest('[data-key-clear]');
+  if (save) {
+    const provider = save.dataset.keySave;
+    const input = document.querySelector('[data-key-input="' + provider + '"]');
+    const key = input ? input.value.trim() : '';
+    if (!key) return;
+    save.disabled = true;
+    try {
+      const out = await api('/api/keys', { provider, key });
+      state.keys = out.keys;
+      renderKeys();
+      renderRail();
+    } catch (e) {
+      addMessage('alfred', 'That key was not saved: ' + e.message);
+      save.disabled = false;
+    }
+  }
+  if (clear) {
+    const out = await api('/api/keys', { provider: clear.dataset.keyClear, clear: true });
+    state.keys = out.keys;
+    renderKeys();
+  }
+});
+
 function renderNotes() {
   const list = $('#notesList');
   list.innerHTML = '';
@@ -487,12 +538,14 @@ function applyState(s) {
   state.artifacts = s.artifacts || [];
   state.jobs = s.jobs || [];
   state.notes = s.notes || [];
+  state.keys = s.keys || {};
   renderRail();
   renderArtifacts();
   renderPermissions();
   renderRailFromPermissions();
   renderJobs();
   renderConnectors();
+  renderKeys();
   renderNotes();
   const dot = $('#statusDot');
   dot.dataset.state = 'online';

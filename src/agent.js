@@ -1,11 +1,13 @@
 /* Alfred — the brain: understand, choose a tool, do it, say what happened. */
 
-import { aiText, buildSite, makeImage, draftText, remember, recall, localTime, callConnector, bridgeCommand, listConnectors, saveArtifact } from './tools.js';
+import { aiText, buildSite, makeImage, draftText, remember, recall, localTime, callConnector, bridgeCommand, listConnectors, saveArtifact, geminiImage, openaiText } from './tools.js';
 import { getJSON, putJSON, listValues, shortId, nowISO, getSettings } from './store.js';
 
 const CAPABILITIES = [
   { name: 'Build and publish a site', status: 'connected', note: 'My own storage and host, a real link', key: 'site.build' },
-  { name: 'Generate an image', status: 'connected', note: 'Cloudflare Workers AI', key: 'image.generate' },
+  { name: 'Generate an image', status: 'connected', note: 'Cloudflare Workers AI (flux)', key: 'image.generate' },
+  { name: 'Nano Banana images', status: 'needs', note: 'Needs a Google Gemini key', key: '' },
+  { name: 'ChatGPT', status: 'needs', note: 'Needs an OpenAI key', key: '' },
   { name: 'Draft text', status: 'connected', note: 'Copy, emails, posts', key: 'text.draft' },
   { name: 'Memory', status: 'connected', note: 'Survives sessions', key: 'memory.write' },
   { name: 'Scheduled jobs', status: 'connected', note: 'Runs and reports back', key: 'jobs.run' },
@@ -33,7 +35,7 @@ export async function connectorsView(env) {
 
 /* ---------------- intent ---------------- */
 
-const INTENTS = ['build_site', 'make_image', 'draft_text', 'remember', 'recall', 'time', 'jobs', 'connectors', 'permissions', 'bridge', 'capabilities', 'mission', 'chat'];
+const INTENTS = ['build_site', 'make_image', 'gemini_image', 'openai', 'draft_text', 'remember', 'recall', 'time', 'jobs', 'connectors', 'permissions', 'bridge', 'capabilities', 'mission', 'chat'];
 
 function ruleIntent(text) {
   const t = ' ' + text.toLowerCase() + ' ';
@@ -52,6 +54,8 @@ function ruleIntent(text) {
   if (has(/\b(job|jobs|schedule|every (hour|day|morning)|remind me)\b/)) return { name: 'jobs' };
   if (has(/\b(what time|the time|what day|today's date|date is it)\b/)) return { name: 'time' };
   if (toolSignals >= 2 && has(/\b(and|then|plus|after that)\b/)) return { name: 'mission' };
+  if (has(/\b(nano banana|gemini)\b/)) return { name: 'gemini_image' };
+  if (has(/\b(chatgpt|openai|gpt)\b/)) return { name: 'openai' };
   if (has(/\b(draft|write|email|post|caption|bio|rewrite|message to|say to)\b/)) return { name: 'draft_text' };
   if (has(/\b(image|picture|poster|illustration|render|photo of)\b/)) return { name: 'make_image' };
   if (has(/\b(site|website|web page|landing page|webpage|\u0645\u0648\u0642\u0639|\u0635\u0641\u062d\u0629)\b/)) return { name: 'build_site' };
@@ -61,6 +65,9 @@ function ruleIntent(text) {
 }
 
 async function classify(env, message) {
+  const lower = ' ' + message.toLowerCase() + ' ';
+  if (/\bnano banana\b|\bgemini\b/.test(lower)) return { intent: { name: 'gemini_image', args: {} }, brain: 'rules' };
+  if (/\bchatgpt\b|\bopenai\b|\bgpt-?[0-9]/.test(lower)) return { intent: { name: 'openai', args: {} }, brain: 'rules' };
   const rule = ruleIntent(message);
   if (!env.AI) return { intent: rule, brain: 'rules' };
   const raw = await aiText(env, [
@@ -101,6 +108,12 @@ export async function handleChat(env, ctx, message) {
   switch (intent.name) {
     case 'build_site':
       result = await buildSite(env, ctx, { brief: text, title: args.title });
+      break;
+    case 'gemini_image':
+      result = await geminiImage(env, ctx, { prompt: text.replace(/^.*?(nano banana|gemini)\s*(to|of|:)?\s*/i, '').trim() || text });
+      break;
+    case 'openai':
+      result = await openaiText(env, ctx, { goal: text });
       break;
     case 'make_image':
       result = await makeImage(env, ctx, { prompt: args.prompt || text.replace(/^(generate|make|create|draw)\s+(me\s+)?(an?\s+)?(image|picture|poster|illustration)( of| for)?\s*/i, '') });
