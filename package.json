@@ -1,0 +1,15 @@
+{
+  "name": "alfred",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Alfred - a personal assistant agent with a British voice, built for Mahmoud (BOADX) on Cloudflare Workers.",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "bridge": "node bridge/bridge.js"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

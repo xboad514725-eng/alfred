@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Alfred — personal agent · BOADX</title>
+<meta name="description" content="Alfred is a personal assistant agent with a British voice. He builds and publishes sites, makes images, drafts words, keeps memory and runs jobs on a schedule — but only on what is connected to him.">
+<meta name="theme-color" content="#0b0b0c">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%230b0b0c'/%3E%3Ctext x='32' y='45' font-family='Georgia,serif' font-size='38' fill='%23c9a227' text-anchor='middle'%3EA%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="monogram" aria-hidden="true">A</span>
+    <div class="brand-text">
+      <span class="brand-name">Alfred</span>
+      <span class="brand-sub">BOADX · personal agent</span>
+    </div>
+  </div>
+
+  <div class="status" role="status" aria-live="polite">
+    <span class="dot" id="statusDot" data-state="connecting"></span>
+    <span id="statusText">connecting</span>
+    <span class="sep" aria-hidden="true">·</span>
+    <span id="brainText" class="mono">brain: checking</span>
+  </div>
+
+  <div class="topbar-actions">
+    <button id="voiceToggle" class="pill is-on" type="button" aria-pressed="true" title="Toggle Alfred's voice">
+      <span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span id="voiceToggleLabel">Voice on</span>
+    </button>
+    <button id="drawerToggle" class="pill ghost" type="button" aria-expanded="false" aria-controls="rail">Panels</button>
+  </div>
+</header>
+
+<nav class="nav" aria-label="Sections">
+  <button class="navbtn is-active" data-nav="chat" type="button">Chat</button>
+  <button class="navbtn" data-nav="jobs" type="button">Jobs</button>
+  <button class="navbtn" data-nav="connectors" type="button">Connectors</button>
+  <button class="navbtn" data-nav="permissions" type="button">Permissions</button>
+  <span class="nav-hint mono">voice · en-GB</span>
+</nav>
+
+<main class="shell">
+  <aside class="rail" id="rail" aria-label="What Alfred can do">
+    <p class="rail-lead">Alfred acts on what is connected to him, and on nothing else. He cannot see your files, your computer, or any account you have not connected.</p>
+
+    <h2 class="rail-h">Connected</h2>
+    <ul class="caps" id="capsConnected"><li class="cap skeleton">loading</li></ul>
+
+    <h2 class="rail-h">Needs a connector</h2>
+    <ul class="caps" id="capsNeeds"><li class="cap skeleton">loading</li></ul>
+
+    <h2 class="rail-h">Hard limits</h2>
+    <ul class="limits">
+      <li>No control of your computer unless the local bridge is running on it, and that permission is on.</li>
+      <li>No video rendering. He writes the storyboard and the page that plays it.</li>
+      <li>No mail, calendar, GitHub or payments until each one is connected.</li>
+      <li>He does not browse the open web on his own.</li>
+    </ul>
+    <p class="rail-foot mono">alfred · v1.0 · built by BOADX</p>
+  </aside>
+
+  <section class="stage">
+    <!-- CHAT -->
+    <div class="view" data-view="chat">
+      <div class="thread" id="thread" aria-live="polite"></div>
+      <div class="chips" id="chips">
+        <button type="button" class="chip" data-prompt="Build a landing page for a specialty coffee shop in Cairo called Idris, with the menu, opening hours and a WhatsApp button.">Build a landing page</button>
+        <button type="button" class="chip" data-prompt="Generate an image: a brass pocket watch on black velvet, editorial lighting.">Generate an image</button>
+        <button type="button" class="chip" data-prompt="Draft an email to a client telling them their site goes live Friday. Warm, brief, no filler.">Draft an email</button>
+        <button type="button" class="chip" data-prompt="What can you actually do, and what can't you do?">What are your limits?</button>
+      </div>
+      <form class="composer" id="composer" autocomplete="off">
+        <button type="button" class="icon-btn mic" id="mic" aria-label="Speak to Alfred" aria-pressed="false">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 14a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v5a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2Z"/></svg>
+        </button>
+        <label class="sr-only" for="input">Message Alfred</label>
+        <input id="input" name="message" type="text" placeholder="Tell Alfred what you need…" autocomplete="off" spellcheck="false">
+        <button class="send" type="submit">Ask</button>
+      </form>
+    </div>
+
+    <!-- JOBS -->
+    <div class="view" data-view="jobs" hidden>
+      <div class="pane">
+        <h2 class="pane-title">Jobs</h2>
+        <p class="pane-lead">A job is work Alfred runs on a schedule without being asked, then reports back here. Jobs need the “Run scheduled jobs” permission to fire on their own.</p>
+        <form class="rowform" id="jobForm">
+          <input id="jobTitle" placeholder="Name, e.g. Morning brief" required>
+          <input id="jobPrompt" placeholder="What to do, e.g. Draft three post ideas for the studio" required>
+          <select id="jobCadence">
+            <option value="hourly">every hour</option>
+            <option value="6h" selected>every 6 hours</option>
+            <option value="daily">once a day</option>
+          </select>
+          <button class="send" type="submit">Add job</button>
+        </form>
+        <ul class="jobs" id="jobsList"><li class="empty">Loading…</li></ul>
+      </div>
+    </div>
+
+    <!-- CONNECTORS -->
+    <div class="view" data-view="connectors" hidden>
+      <div class="pane">
+        <h2 class="pane-title">Connectors</h2>
+        <p class="pane-lead">Anything Alfred can reach is listed here, with its real state. Add an HTTP connector — any service with a URL and an optional key — and he can call it. Nothing else is reachable.</p>
+        <ul class="connectors" id="connectorsList"><li class="empty">Loading…</li></ul>
+
+        <h3 class="pane-sub">Add a connector</h3>
+        <form class="rowform" id="connectorForm">
+          <input id="connName" placeholder="Name, e.g. Notion webhook" required>
+          <input id="connUrl" placeholder="https://…" required>
+          <input id="connToken" placeholder="Bearer key (optional)" autocomplete="off">
+          <button class="send" type="submit">Connect</button>
+        </form>
+
+        <h3 class="pane-sub">Local bridge — computer control</h3>
+        <p class="bridge-line" id="bridgeStatus">bridge not connected</p>
+        <p class="pane-lead">Alfred runs in Cloudflare's cloud, so he cannot touch your machine from there. The bridge is a small Node script in the repo you run on your own computer; it asks Alfred for work, runs one command at a time, and returns the result. Screenshot, typing and opening apps are gated by the bridge's own allowlist, and “Run commands” is off until you start it with that flag.</p>
+        <pre class="code" id="bridgeSnippet">node bridge/bridge.js --url https://YOUR-ALFRED.workers.dev --token YOUR-BRIDGE-TOKEN</pre>
+      </div>
+    </div>
+
+    <!-- PERMISSIONS -->
+    <div class="view" data-view="permissions" hidden>
+      <div class="pane">
+        <h2 class="pane-title">Permissions</h2>
+        <p class="pane-lead">Every capability is a switch you own. Turned off, Alfred refuses the action and says so — the switch is enforced on the server, not just hidden in the interface. <span id="permSummary" class="mono"></span></p>
+        <div class="perms" id="permissionsList"></div>
+      </div>
+    </div>
+  </section>
+
+  <aside class="workshop" id="workshop" aria-label="Workshop">
+    <div class="workshop-head">
+      <h2>Workshop</h2>
+      <span class="mono" id="artifactCount">0 items</span>
+    </div>
+    <ul class="artifacts" id="artifacts">
+      <li class="empty">Anything Alfred makes lands here — a site, an image, a draft — with its live link.</li>
+    </ul>
+
+    <h2 class="rail-h mem-h">Memory</h2>
+    <ul class="notes" id="notesList"><li class="empty">Loading…</li></ul>
+  </aside>
+</main>
+
+<template id="tpl-msg">
+  <article class="msg">
+    <div class="msg-role mono"></div>
+    <div class="msg-body"></div>
+    <div class="msg-trace"></div>
+  </article>
+</template>
+
+<script src="/app.js" defer></script>
+</body>
+</html>
