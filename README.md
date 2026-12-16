@@ -3,7 +3,7 @@
 A personal assistant agent with a British voice, built for Mahmoud Essa (BOADX).
 
 **Live:** https://alfred.boadb70.workers.dev
-**Repo:** __REPO_URL__
+**Repo:** https://github.com/xboad514725-eng/alfred
 
 Alfred is not a chat window with a personality bolted on. He is a small agent loop with a permission system, a tool set that actually runs, memory that survives sessions, and a queue of jobs he works through on a schedule. He also says, in the interface and in his answers, what he cannot do.
 
