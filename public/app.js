@@ -320,10 +320,12 @@ function renderArtifacts() {
   state.artifacts.forEach((a) => {
     const li = document.createElement('li');
     li.className = 'artifact';
+    if (a.film) films[a.id] = a.film;
     li.innerHTML = '<span class="artifact-kind">' + esc(a.kind) + '</span>' +
       (a.thumb ? '<img class="artifact-thumb" src="' + esc(a.thumb) + '" alt="" loading="lazy">' : '') +
       '<span class="artifact-title">' + esc(a.title) + '</span>' +
-      '<a class="artifact-link" href="' + esc(a.url) + '" target="_blank" rel="noopener" title="' + esc(a.url) + '">' + esc(a.url.replace(/^https?:\/\//, '')) + '</a>';
+      '<a class="artifact-link" href="' + esc(a.url) + '" target="_blank" rel="noopener" title="' + esc(a.url) + '">' + esc(a.url.replace(/^https?:\/\//, '')) + '</a>' +
+      (a.film ? '<button class="mini film-btn" type="button" data-film="' + esc(a.id) + '">Download .webm</button>' : '');
     list.appendChild(li);
   });
 }
@@ -517,6 +519,101 @@ $('#keysList').addEventListener('click', async (ev) => {
     state.keys = out.keys;
     renderKeys();
   }
+});
+
+/* ---------- film recorder: stills -> a real .webm in the browser ---------- */
+
+const films = {};
+
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = src;
+  });
+}
+
+async function recordFilm(film, button) {
+  const W = 1280;
+  const H = 720;
+  const PER = 3200;
+  const shots = (film.shots || []).filter((x) => x && x.url);
+  if (!shots.length) return;
+  if (typeof MediaRecorder === 'undefined') {
+    addMessage('alfred', 'This browser cannot record video (no MediaRecorder). The film still plays at its link.');
+    return;
+  }
+  if (button) { button.disabled = true; button.textContent = 'recording…'; }
+  try {
+    const images = await Promise.all(shots.map((x) => loadImage(x.url)));
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const g = canvas.getContext('2d');
+    const stream = canvas.captureStream(30);
+    const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm';
+    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 5000000 });
+    const chunks = [];
+    rec.ondataavailable = (ev) => { if (ev.data && ev.data.size) chunks.push(ev.data); };
+    const stopped = new Promise((r) => { rec.onstop = r; });
+    rec.start(250);
+    const total = images.length * PER;
+    const t0 = performance.now();
+    await new Promise((done) => {
+      const drawShot = (img, alpha, scale) => {
+        if (!img || alpha <= 0) return;
+        const w = W * scale;
+        const h = H * scale;
+        g.globalAlpha = Math.max(0, Math.min(1, alpha));
+        g.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+      };
+      const frame = (now) => {
+        const t = Math.min(now - t0, total - 16);
+        const idx = Math.min(Math.floor(t / PER), images.length - 1);
+        const local = (t - idx * PER) / PER;
+        g.globalAlpha = 1;
+        g.fillStyle = '#08080a';
+        g.fillRect(0, 0, W, H);
+        drawShot(images[idx], 1, 1.02 + 0.12 * local);
+        if (idx > 0 && local < 0.18) drawShot(images[idx - 1], 1 - local / 0.18, 1.14 - 0.12 * local);
+        g.globalAlpha = 1;
+        const caption = shots[idx].caption;
+        if (caption) {
+          g.font = '600 34px Georgia, "Times New Roman", serif';
+          g.textAlign = 'center';
+          g.shadowColor = 'rgba(0,0,0,0.85)';
+          g.shadowBlur = 22;
+          g.fillStyle = '#f4efe6';
+          g.fillText(caption, W / 2, H - 92);
+          g.shadowBlur = 0;
+        }
+        if (t < total - 60) requestAnimationFrame(frame);
+        else done();
+      };
+      requestAnimationFrame(frame);
+    });
+    rec.stop();
+    await stopped;
+    const blob = new Blob(chunks, { type: 'video/webm' });
+    const name = (film.title || 'alfred-film').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.webm';
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = name;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    if (button) { button.disabled = false; button.textContent = 'Download again (' + Math.round(blob.size / 1024) + ' KB)'; }
+    addMessage('alfred', 'Recorded the film in your browser: ' + name + ', ' + Math.round(blob.size / 1024) + ' KB. It should be in your downloads now.');
+  } catch (err) {
+    if (button) { button.disabled = false; button.textContent = 'Download .webm'; }
+    addMessage('alfred', 'I could not record that film in this browser: ' + (err.message || 'unknown error') + '. The film itself still plays at its link.');
+  }
+}
+
+$('#artifacts').addEventListener('click', (ev) => {
+  const btn = ev.target.closest('[data-film]');
+  if (btn && films[btn.dataset.film]) recordFilm(films[btn.dataset.film], btn);
 });
 
 function renderNotes() {

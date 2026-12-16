@@ -22,6 +22,9 @@ Alfred is not a chat window with a personality bolted on. He is a small agent lo
 | **Computer control** | A local bridge (`bridge/bridge.js`) you run on your own machine. It polls for one command at a time: screenshot, type, open, or shell if you allow it. | Real code, needs the bridge running, and the switch on. |
 | **Voice in** | Browser speech recognition, en-GB. | Real in Chrome. |
 | **Voice out** | Browser speech synthesis, preferring an en-GB voice (Daniel / Google UK English Male); falls back to a Deepgram Aura-2 British voice (`draco`) served from the worker. | Real. |
+| **Make a short film** | Writes a three-shot plan, generates each still with the image model, and publishes a page that cuts them together with a slow push-in and captions (`/v/<slug>`). A "Download .webm" button records that film in your browser into a real video file. | Real. It is stills animated, not generative text-to-video. |
+| **Nano Banana images** | Google's Gemini image models, through his own API key pasted into Connectors. | Real once a key is saved. Refuses plainly without one. |
+| **ChatGPT** | OpenAI's chat models, through his own API key. | Real once a key is saved. |
 | **Multi-step missions** | Ask for two or three things at once and he plans the steps, runs them in order, and reports each one. | Real, capped at 4 steps. |
 
 ## What he cannot do
@@ -29,7 +32,7 @@ Alfred is not a chat window with a personality bolted on. He is a small agent lo
 - **See or touch your computer unless the bridge is running.** He lives in Cloudflare's network. There is no path to your desktop except the bridge you start yourself.
 - **Read mail, calendar, GitHub or payments.** Each one needs a connector or an OAuth app, and none is built. He says so instead of pretending.
 - **Browse the open web.** No search, no crawling.
-- **Make video.** He can write the storyboard and the page that plays it. There is no renderer.
+- **Generate true video from a prompt.** Cloudflare hosts real text-to-video models (FLUX 3 Video, Runway Gen-4.5, Kling, Pruna, LTX, HappyWan) but they are third-party and billed per clip — $0.15 for a 5-second HD FLUX clip, $0.12 a second on Runway — and they do not run on the free neuron allocation. Alfred's films are stills he animates, and he says so.
 - **Spend money.** Not built, on purpose.
 
 The interface repeats this in the left rail, and the "What are your limits?" chip is a real introspection call, not a canned string: it reads his own permission state and connector list.
@@ -89,6 +92,15 @@ npx wrangler deploy
 ```
 
 You need a Cloudflare API token with **Workers Scripts: Edit** and **Workers KV Storage: Edit**. `wrangler.toml` already has the KV binding, the AI binding and the cron trigger.
+
+## Keys
+
+Two providers can be switched on by pasting a key into Connectors. Keys are stored in his KV namespace, never returned to the page, and each one is only used for its own provider.
+
+| Provider | What it does | Where to create the key |
+| --- | --- | --- |
+| Google Gemini | Nano Banana image models | aistudio.google.com/apikey → "Create API key" |
+| OpenAI | ChatGPT text | platform.openai.com/api-keys → "Create new secret key" (needs a payment method on OpenAI's side) |
 
 ## Add a connector
 

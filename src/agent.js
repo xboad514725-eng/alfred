@@ -1,6 +1,6 @@
 /* Alfred — the brain: understand, choose a tool, do it, say what happened. */
 
-import { aiText, buildSite, makeImage, draftText, remember, recall, localTime, callConnector, bridgeCommand, listConnectors, saveArtifact, geminiImage, openaiText } from './tools.js';
+import { aiText, buildSite, makeVideo, makeImage, draftText, remember, recall, localTime, callConnector, bridgeCommand, listConnectors, saveArtifact, geminiImage, openaiText } from './tools.js';
 import { getJSON, putJSON, listValues, shortId, nowISO, getSettings } from './store.js';
 
 const CAPABILITIES = [
@@ -8,6 +8,7 @@ const CAPABILITIES = [
   { name: 'Generate an image', status: 'connected', note: 'Cloudflare Workers AI (flux)', key: 'image.generate' },
   { name: 'Nano Banana images', status: 'needs', note: 'Needs a Google Gemini key', key: '' },
   { name: 'ChatGPT', status: 'needs', note: 'Needs an OpenAI key', key: '' },
+  { name: 'Make a short film', status: 'connected', note: 'Stills animated, downloadable as .webm', key: 'image.generate' },
   { name: 'Draft text', status: 'connected', note: 'Copy, emails, posts', key: 'text.draft' },
   { name: 'Memory', status: 'connected', note: 'Survives sessions', key: 'memory.write' },
   { name: 'Scheduled jobs', status: 'connected', note: 'Runs and reports back', key: 'jobs.run' },
@@ -16,7 +17,6 @@ const CAPABILITIES = [
   { name: 'Gmail / Calendar', status: 'needs', note: 'Needs a Google OAuth connector', key: '' },
   { name: 'GitHub', status: 'needs', note: 'Needs a token connector', key: '' },
   { name: 'Payments', status: 'needs', note: 'Deliberately not built', key: '' },
-  { name: 'Video', status: 'needs', note: 'No renderer; storyboards only', key: '' },
 ];
 
 export async function connectorsView(env) {
@@ -35,7 +35,7 @@ export async function connectorsView(env) {
 
 /* ---------------- intent ---------------- */
 
-const INTENTS = ['build_site', 'make_image', 'gemini_image', 'openai', 'draft_text', 'remember', 'recall', 'time', 'jobs', 'connectors', 'permissions', 'bridge', 'capabilities', 'mission', 'chat'];
+const INTENTS = ['build_site', 'make_image', 'make_video', 'gemini_image', 'openai', 'draft_text', 'remember', 'recall', 'time', 'jobs', 'connectors', 'permissions', 'bridge', 'capabilities', 'mission', 'chat'];
 
 function ruleIntent(text) {
   const t = ' ' + text.toLowerCase() + ' ';
@@ -53,6 +53,7 @@ function ruleIntent(text) {
   if (has(/\b(connector|connect (it|this|that)|integration)\b/)) return { name: 'connectors' };
   if (has(/\b(job|jobs|schedule|every (hour|day|morning)|remind me)\b/)) return { name: 'jobs' };
   if (has(/\b(what time|the time|what day|today's date|date is it)\b/)) return { name: 'time' };
+  if (has(/\b(video|clip|reel|film|animate|animation)\b/)) return { name: 'make_video' };
   if (toolSignals >= 2 && has(/\b(and|then|plus|after that)\b/)) return { name: 'mission' };
   if (has(/\b(nano banana|gemini)\b/)) return { name: 'gemini_image' };
   if (has(/\b(chatgpt|openai|gpt)\b/)) return { name: 'openai' };
@@ -114,6 +115,9 @@ export async function handleChat(env, ctx, message) {
       break;
     case 'openai':
       result = await openaiText(env, ctx, { goal: text });
+      break;
+    case 'make_video':
+      result = await makeVideo(env, ctx, { brief: text });
       break;
     case 'make_image':
       result = await makeImage(env, ctx, { prompt: args.prompt || text.replace(/^(generate|make|create|draw)\s+(me\s+)?(an?\s+)?(image|picture|poster|illustration)( of| for)?\s*/i, '') });

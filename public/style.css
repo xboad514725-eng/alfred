@@ -495,3 +495,4 @@ body {
 .keyrow-form { display: flex; gap: 8px; flex-wrap: wrap; }
 .keyrow-form input { flex: 1 1 220px; min-width: 0; background: var(--ink-3); border: 1px solid var(--line-strong); border-radius: 9px; color: var(--fg); font-family: var(--mono); font-size: 12px; padding: 10px 12px; outline: none; }
 .keyrow-form input:focus { border-color: rgba(201, 162, 39, 0.55); }
+.film-btn { margin-top: 9px; }

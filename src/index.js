@@ -256,6 +256,7 @@ export default {
       }
 
       if (path.startsWith('/s/')) return serveKV(env, 'site:' + path.slice(3).replace(/\/$/, ''), 'text/html; charset=utf-8');
+      if (path.startsWith('/v/')) return serveKV(env, 'film:' + path.slice(3).replace(/\/$/, ''), 'text/html; charset=utf-8');
       if (path.startsWith('/d/')) return serveKV(env, 'draft:' + path.slice(3).replace(/\/$/, ''), 'text/html; charset=utf-8');
       if (path.startsWith('/i/')) return serveKV(env, 'img:' + path.slice(3).replace(/\.(png|svg)$/, ''), 'image/png');
 

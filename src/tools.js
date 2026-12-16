@@ -1,7 +1,7 @@
 /* Alfred — the tools he actually has. Every one checks its permission first. */
 
 import { getSettings, putJSON, getJSON, listValues, shortId, nowISO, hasPerm, getProviderKey } from './store.js';
-import { siteHTML, specFromBrief, draftHTML, esc, slugify, pickPalette, guessTitle } from './site.js';
+import { siteHTML, specFromBrief, draftHTML, filmHTML, esc, slugify, pickPalette, guessTitle } from './site.js';
 
 export const TOOL_META = {
   'site.build': { label: 'Build and publish a website', permission: 'site.build' },
@@ -117,6 +117,72 @@ export async function buildSite(env, ctx, args) {
 }
 
 /* ---------------- image ---------------- */
+
+async function fluxFrame(env, ctx, prompt) {
+  const slug = 'img-' + shortId(6);
+  if (!env.AI) return '';
+  try {
+    const out = await env.AI.run(IMAGE_MODEL, { prompt, steps: 4 });
+    const b64 = out && (out.image || out.result || '');
+    if (!b64 || typeof b64 !== 'string') return '';
+    await putJSON(env, 'img:' + slug, { b64, mime: 'image/png' });
+    return ctx.origin + '/i/' + slug + '.png';
+  } catch (e) {
+    return '';
+  }
+}
+
+/* ---------------- video (stills, animated) ---------------- */
+
+export async function makeVideo(env, ctx, args) {
+  if (!(await hasPerm(env, 'image.generate'))) return blocked('image.generate');
+  const brief = String(args.brief || args.prompt || '').slice(0, 500) || 'a short film';
+  let plan = { title: guessTitle(brief), shots: [] };
+
+  if (env.AI) {
+    const raw = await aiText(env, [
+      { role: 'system', content: 'You plan three-shot films. Reply with JSON only: {"title":"...","shots":[{"prompt":"...","caption":"..."}]} with exactly 3 shots.' },
+      { role: 'user', content: `Film brief: "${brief}". Each shot prompt must describe a single still image, cinematic, consistent style across the three. Captions are at most 8 words.` },
+    ], 420);
+    const parsed = extractJSON(raw || '');
+    if (parsed && Array.isArray(parsed.shots) && parsed.shots.length) {
+      plan = { title: String(parsed.title || guessTitle(brief)).slice(0, 60), shots: parsed.shots.slice(0, 3) };
+    }
+  }
+  if (!plan.shots.length) {
+    const bits = brief.split(/[,.;]\s*/).filter(Boolean);
+    plan.shots = [0, 1, 2].map((i) => ({
+      prompt: `${brief}, shot ${i + 1} of 3, cinematic lighting, 35mm`,
+      caption: (bits[i] || brief).slice(0, 60),
+    }));
+  }
+
+  const shots = [];
+  for (const shot of plan.shots) {
+    const url = await fluxFrame(env, ctx, String(shot.prompt || brief).slice(0, 600));
+    if (url) shots.push({ url, caption: String(shot.caption || '').slice(0, 80), seconds: 3.2 });
+  }
+  if (!shots.length) {
+    return { ok: false, tool: 'video.make', detail: 'no frames', message: 'I could not get any frames out of the image model just now, so there is no film. Try again in a minute.' };
+  }
+
+  const title = plan.title || 'A short film';
+  const slug = 'film-' + shortId(6);
+  const film = { title, shots };
+  await putJSON(env, 'film:' + slug, { html: filmHTML(film), at: nowISO() });
+  const url = ctx.origin + '/v/' + slug;
+  const artifact = await saveArtifact(env, { kind: 'video', title, url, thumb: shots[0].url, film });
+  return {
+    ok: true,
+    tool: 'video.make',
+    detail: shots.length + ' shots',
+    url,
+    artifact,
+    film,
+    summary: `Made a film — ${url}`,
+    message: `Made a ${shots.length}-shot film: ${url}\n\nIt is built from ${shots.length} generated stills, cut together with a slow push-in and captions, and it plays in the page. The Workshop entry also has a "Download .webm" button, which records the film in your browser into a real video file you can send to someone. It is not generative text-to-video — that needs a paid video model.`,
+  };
+}
 
 export async function makeImage(env, ctx, args) {
   if (!(await hasPerm(env, 'image.generate'))) return blocked('image.generate');

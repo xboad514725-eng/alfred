@@ -48,7 +48,7 @@ export async function getSettings(env) {
   const s = await getJSON(env, 'settings', null);
   const permissions = Object.assign({}, DEFAULT_PERMISSIONS, (s && s.permissions) || {});
   const bridge = Object.assign({ token: '', lastSeen: '' }, (s && s.bridge) || {});
-  return { permissions, bridge, owner: (s && s.owner) || 'Mahmoud' };
+  return { permissions, bridge, baseUrl: (s && s.baseUrl) || '', owner: (s && s.owner) || 'Mahmoud' };
 }
 
 export async function saveSettings(env, next) {
