@@ -174,6 +174,16 @@ async function speak(text) {
   }
 }
 
+// Chrome only allows speech after a user gesture: unlock it on the first click.
+function unlockVoice() {
+  try {
+    const u = new SpeechSynthesisUtterance(' ');
+    u.volume = 0;
+    if (synth) { synth.speak(u); synth.resume(); }
+  } catch (e) { /* ignore */ }
+}
+document.addEventListener('pointerdown', unlockVoice, { once: true });
+
 if (synth) {
   synth.onvoiceschanged = refreshVoiceLabel;
   refreshVoiceLabel();
@@ -290,7 +300,8 @@ function renderRail() {
   state.connectors.forEach((c) => {
     const li = document.createElement('li');
     li.className = 'cap ' + (c.status === 'connected' ? 'is-on' : 'is-off');
-    li.innerHTML = '<span class="cap-name">' + esc(c.name) + (c.note ? '<span class="cap-note">' + esc(c.note) + '</span>' : '') + '</span>' +
+    const note = c.status === 'connected' ? '' : (c.detail || c.note || '');
+    li.innerHTML = '<span class="cap-name">' + esc(c.name) + (note ? '<span class="cap-note">' + esc(note) + '</span>' : '') + '</span>' +
       '<span class="cap-tag">' + (c.status === 'connected' ? 'on' : 'needs') + '</span>';
     (c.status === 'connected' ? on : off).appendChild(li);
   });
@@ -312,7 +323,7 @@ function renderArtifacts() {
     li.innerHTML = '<span class="artifact-kind">' + esc(a.kind) + '</span>' +
       (a.thumb ? '<img class="artifact-thumb" src="' + esc(a.thumb) + '" alt="" loading="lazy">' : '') +
       '<span class="artifact-title">' + esc(a.title) + '</span>' +
-      '<a class="artifact-link" href="' + esc(a.url) + '" target="_blank" rel="noopener">' + esc(a.url.replace(/^https?:\/\//, '')) + '</a>';
+      '<a class="artifact-link" href="' + esc(a.url) + '" target="_blank" rel="noopener" title="' + esc(a.url) + '">' + esc(a.url.replace(/^https?:\/\//, '')) + '</a>';
     list.appendChild(li);
   });
 }
@@ -360,7 +371,7 @@ $('#permissionsList').addEventListener('click', async (ev) => {
 function renderRailFromPermissions() {
   const off = Object.keys(PERMISSION_COPY).filter((k) => !state.permissions[k]);
   const note = $('#permSummary');
-  if (note) note.textContent = off.length ? off.length + ' capabilities are switched off' : 'every capability is on';
+  if (note) note.textContent = off.length === 0 ? 'every capability is on' : off.length === 1 ? '1 capability is switched off' : off.length + ' capabilities are switched off';
 }
 
 function renderJobs() {

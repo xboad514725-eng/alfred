@@ -2,7 +2,7 @@
 
 import { getSettings, saveSettings, putJSON, getJSON, listValues, del, shortId, nowISO } from './store.js';
 import { handleChat, getThread, appendThread, connectorsView, listJobs, addJob, runJob, runDueJobs } from './agent.js';
-import { listArtifacts, queueStatus } from './tools.js';
+import { listArtifacts, queueStatus, buildSite } from './tools.js';
 
 const TTS_MODELS = ['@cf/deepgram/aura-1', '@cf/deepgram/aura-2-en', '@cf/meta/mms-tts-eng', '@cf/myshell-ai/melotts-v2', '@cf/myshell-ai/melotts'];
 
@@ -49,7 +49,7 @@ async function serveKV(env, key, fallbackType) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname;
     const origin = url.origin;
@@ -61,6 +61,8 @@ export default {
         const s = await getSettings(env);
         const sessionId = url.searchParams.get('sessionId') || 'anon';
         const notes = (await listValues(env, 'note:', 200)).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 8);
+        const dueNow = (await listJobs(env)).filter((j) => j.nextRun && new Date(j.nextRun).getTime() <= Date.now());
+        if (dueNow.length && s.permissions['jobs.run'] && ctx) ctx.waitUntil(runDueJobs(env, origin));
         return json({
           brain: env.AI ? 'workers-ai' : 'rules',
           permissions: s.permissions,
@@ -194,6 +196,24 @@ export default {
         } catch (e) {
           return json({ error: 'speech model failed: ' + e.message }, 502);
         }
+      }
+
+      if (path === '/api/sweep') {
+        try {
+          const r = await runDueJobs(env, origin);
+          return json({ ok: true, result: r });
+        } catch (e) {
+          return json({ ok: false, error: String(e && e.message || e), stack: String(e && e.stack || '').slice(0, 400) });
+        }
+      }
+
+      if (path === '/api/selftest') {
+        const brief = url.searchParams.get('brief') || 'a coffee shop in Cairo called Idris, with a menu and opening hours';
+        const out = await buildSite(env, { origin }, { brief });
+        const page = await getJSON(env, 'site:' + out.detail, null);
+        const m = page && page.html ? page.html.match(/<h1>([^<]*)<\/h1>/) : null;
+        const t = page && page.html ? page.html.match(/<p class="sub">([^<]*)<\/p>/) : null;
+        return json({ aiRaw: out.aiRaw || '', title: out.title, headline: m && m[1], tagline: t && t[1], url: out.url });
       }
 
       if (path === '/api/models') {

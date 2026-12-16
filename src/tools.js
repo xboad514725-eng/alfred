@@ -46,8 +46,10 @@ export async function aiText(env, messages, maxTokens = 480) {
   for (const model of TEXT_MODELS) {
     try {
       const out = await env.AI.run(model, { messages, max_tokens: maxTokens, temperature: 0.55 });
-      const text = (out && (out.response || out.result || '')).toString().trim();
-      if (text) return text;
+      let raw = out && (out.response !== undefined ? out.response : out.result !== undefined ? out.result : out);
+      if (raw && typeof raw === 'object') raw = raw.response || raw.text || raw.content || JSON.stringify(raw);
+      const text = String(raw == null ? '' : raw).trim();
+      if (text && text !== '[object Object]') return text;
     } catch (e) { /* try the next model */ }
   }
   return null;
@@ -73,19 +75,21 @@ export async function buildSite(env, ctx, args) {
   if (!brief) return { ok: false, tool: 'site.build', message: 'I need a brief before I can build a page — what is it for?' };
 
   let spec = specFromBrief(brief, args.title);
+  let aiRaw = '';
   if (env.AI) {
-    const aiSpec = extractJSON(await aiText(env, [
+    aiRaw = await aiText(env, [
       { role: 'system', content: 'You design one-page websites. Reply with JSON only, no prose, no code fences.' },
       { role: 'user', content: `Brief: "${brief}"\nReturn JSON with keys: title (short brand name, max 3 words), kicker (max 4 words), headline (max 12 words), tagline (max 24 words), about (2 sentences), features (array of exactly 3 objects with title max 5 words and body max 24 words), ctaLabel, contactLabel, contactLine.` },
-    ], 520));
+    ], 520) || '';
+    const aiSpec = extractJSON(aiRaw);
     if (aiSpec && aiSpec.title && Array.isArray(aiSpec.features) && aiSpec.features.length) {
       spec = Object.assign({}, spec, {
         title: String(aiSpec.title).slice(0, 40),
         kicker: aiSpec.kicker || spec.kicker,
         headline: aiSpec.headline || spec.headline,
         tagline: aiSpec.tagline || spec.tagline,
-        about: aiSpec.about || spec.about,
-        features: aiSpec.features.slice(0, 3).map((f) => ({ title: String(f.title || '').slice(0, 60), body: String(f.body || '').slice(0, 220) })),
+        about: Array.isArray(aiSpec.about) ? aiSpec.about.join(' ') : (aiSpec.about || spec.about),
+        features: aiSpec.features.slice(0, 3).map((f) => ({ title: String(f.title || '').slice(0, 60), body: String(Array.isArray(f.body) ? f.body.join(' ') : (f.body || '')).slice(0, 220) })),
         ctaLabel: aiSpec.ctaLabel || spec.ctaLabel,
         contactLabel: aiSpec.contactLabel || spec.contactLabel,
         contactLine: aiSpec.contactLine || spec.contactLine,
@@ -103,6 +107,7 @@ export async function buildSite(env, ctx, args) {
     ok: true,
     tool: 'site.build',
     detail: slug,
+    aiRaw: (aiRaw || '').slice(0, 400),
     url,
     title: spec.title,
     artifact,

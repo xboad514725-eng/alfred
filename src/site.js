@@ -160,8 +160,8 @@ export function specFromBrief(brief, title) {
   while (features.length < 3) features.push(fallback[features.length]);
   return {
     title: name,
-    headline: capitalise(shorten(clean.replace(/^(build|make|create|design)\s+(me\s+)?(a|an)\s+/i, ''), 88)),
-    tagline: capitalise(shorten(clean, 180)) || 'A page that says what you do, and makes it easy to ask for it.',
+    headline: headlineFromBrief(clean),
+    tagline: taglineFromBrief(clean),
     kicker: 'Now open',
     about: capitalise(clean) + ' This page was written and published by Alfred, and is meant to be edited: swap the words for yours, keep the structure.',
     features,
@@ -171,6 +171,26 @@ export function specFromBrief(brief, title) {
     palette: pickPalette(name + clean),
     words: words.length,
   };
+}
+
+function stripLead(brief) {
+  return String(brief || '')
+    .replace(/^(please\s+)?(build|make|create|design|write)\s+(me\s+)?(a|an|the)?\s*/i, '')
+    .replace(/^(landing page|web ?site|web ?page|page|site)\s+(for|about)\s+/i, '')
+    .trim();
+}
+
+function headlineFromBrief(brief) {
+  const first = stripLead(brief).split(/[,.;]|\swith\s/i)[0].trim();
+  const words = first.split(/\s+/).slice(0, 9).join(' ');
+  return capitalise(words.replace(/[.…]+$/, '')) || 'A page that says what you do';
+}
+
+function taglineFromBrief(brief) {
+  const stripped = stripLead(brief);
+  const clauses = stripped.split(/[,.;]\s*/).filter((c) => c.trim().length > 8);
+  const best = (clauses.find((c) => c.length > 24) || clauses[0] || stripped).trim();
+  return capitalise(shorten(best, 130));
 }
 
 export function guessTitle(brief) {
