@@ -268,9 +268,12 @@ export default {
   },
 
   async scheduled(event, env, ctx) {
+    // Write a heartbeat first: if the rest of the sweep fails or the CPU budget
+    // runs out, the record still shows the trigger fired.
+    ctx.waitUntil(putJSON(env, 'cron:heartbeat', { at: nowISO(), cron: event.cron || '' }));
     const s = await getSettings(env);
     const origin = s.baseUrl || '';
     if (!origin) return;
-    ctx.waitUntil(runDueJobs(env, origin));
+    ctx.waitUntil(runDueJobs(env, origin).catch((e) => putJSON(env, 'cron:error', { at: nowISO(), error: String(e && e.message || e) })));
   },
 };
