@@ -599,7 +599,8 @@ async function recordFilm(film, button) {
         drawShot(images[idx], 1, 1.02 + 0.12 * local);
         if (idx > 0 && local < 0.18) drawShot(images[idx - 1], 1 - local / 0.18, 1.14 - 0.12 * local);
         g.globalAlpha = 1;
-        const caption = shots[idx].caption;
+        const shot = shots[idx] || shots[shots.length - 1] || {};
+        const caption = shot.caption;
         if (caption) {
           g.font = '600 34px Georgia, "Times New Roman", serif';
           g.textAlign = 'center';
